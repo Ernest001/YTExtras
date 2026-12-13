@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font: 13px system-ui, sans-serif;
+        width: 340px;
+        margin: 0;
+        padding: 12px 14px;
+        color: #1f1f1f;
+        background: #fff;
+      }
+      h1 { font-size: 14px; margin: 0 0 10px; }
+      label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+      input { margin: 2px 0 0; }
+      small { display: block; color: #666; }
+      .sub { padding-left: 20px; }
+      .sub.disabled { opacity: 0.45; pointer-events: none; }
+      .field { display: block; padding: 2px 0 6px; cursor: default; }
+      code { font-size: 11px; }
+      #verdictPrompt { font: 12px/1.4 ui-monospace, monospace; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .row small.over { color: #d93025; }
+      .row button { font: inherit; padding: 2px 10px; cursor: pointer; }
+      textarea {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        margin-top: 4px;
+        padding: 6px 8px;
+        border: 1px solid #c7c7c7;
+        border-radius: 6px;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        resize: vertical;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e3e3e3; background: #202124; }
+        small { color: #9aa0a6; }
+        textarea { border-color: #5f6368; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>YT Auto Pause</h1>
+    <label>
+      <input type="checkbox" id="enabled" />
+      <span>Enabled<small>Starting a video pauses YouTube videos in other tabs.</small></span>
+    </label>
+    <div class="sub" id="sub">
+      <label>
+        <input type="checkbox" id="countMuted" />
+        <span>Muted videos pause other tabs<small>Off ignores hover previews on the home and search pages.</small></span>
+      </label>
+      <label>
+        <input type="checkbox" id="countBackground" />
+        <span>Background autoplay pauses other tabs<small>Off ignores videos that start in a tab you aren't looking at.</small></span>
+      </label>
+    </div>
+    <label>
+      <input type="checkbox" id="autoSummarize" />
+      <span>Auto-summarize videos<small>Shows YouTube's summary beside a video once it's playing in the tab you're looking at. Unwatched tabs send no requests.</small></span>
+    </label>
+    <label>
+      <input type="checkbox" id="chapterSummaries" />
+      <span>Chapter notes button<small>On videos split into chapters, a button in the player that loads what each chapter covers, shown under its title as you hover over the timeline. Nothing is requested until you click it.</small></span>
+    </label>
+    <label>
+      <input type="checkbox" id="verdictBar" />
+      <span>Watch-value bar<small>Under the title: whether the video is clickbait, delivers on its title, and is worth the time. Click it for the reasons.</small></span>
+    </label>
+    <div class="sub" id="verdictSub">
+      <label class="field" for="valuedVideos">
+        Videos I find valuable
+        <small>Optional. Adds a "For you" rating. Sent to YouTube as part of the question.</small>
+        <textarea id="valuedVideos" rows="3" maxlength="150" placeholder="e.g. practical programming tutorials, in-depth science explainers; no money or lifestyle hype"></textarea>
+      </label>
+      <label class="field" for="verdictPrompt">
+        Question asked about each video
+        <small>Each line like <code>Label: Best/…/Worst - what to say</code> becomes a rating, green for the first option to red for the last. <code>{valued}</code> is replaced with the box above; its line is left out while that's empty. Without rating lines, the bar shows the answer as text.</small>
+        <textarea id="verdictPrompt" rows="8" maxlength="500" spellcheck="false"></textarea>
+      </label>
+      <div class="row">
+        <small id="promptLength"></small>
+        <button type="button" id="resetPrompt">Reset</button>
+      </div>
+    </div>
+    <label>
+      <input type="checkbox" id="thumbnailButton" />
+      <span>Thumbnail button<small>Adds a button beside Subscribe, on videos and Shorts, that shows the video's thumbnail.</small></span>
+    </label>
+    <script src="settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

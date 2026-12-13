@@ -1,0 +1,11 @@
+# Packed builds for the Chrome Web Store, and Chrome's packing key: never commit it.
+*.zip
+*.crx
+*.pem
+
+# Editors and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

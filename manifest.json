@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "YT Auto Pause",
+  "version": "1.7.0",
+  "description": "Pause YouTube videos in other tabs when one starts playing, show YouTube's summary beside the video you're watching and what each chapter covers, and view any video's thumbnail.",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "YT Auto Pause",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "settings.js",
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*"
+      ],
+      "js": [
+        "summarize.js"
+      ],
+      "css": [
+        "summarize.css"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*"
+      ],
+      "js": [
+        "thumbnail.js"
+      ],
+      "css": [
+        "thumbnail.css"
+      ]
+    }
+  ]
+}

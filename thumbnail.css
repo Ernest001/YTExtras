@@ -1,0 +1,112 @@
+.yt-auto-thumb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Hide the button straight away if the setting is turned off. */
+html:not([data-yt-thumbnail-button]) .yt-auto-thumb-button {
+  display: none;
+}
+
+/* Take the channel row's text color rather than one of YouTube's color variables,
+   which they rename from time to time (a missing one left this dark on dark). */
+.yt-auto-thumb-watch {
+  margin-left: 8px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.yt-auto-thumb-watch:hover {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+/* Shorts draw their channel bar in white over the video, or in the page's text
+   color beside it in wide windows, so take the bar's color either way. */
+.yt-auto-thumb-short {
+  margin-left: 8px;
+  width: 32px;
+  height: 32px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.yt-auto-thumb-short:hover {
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.yt-auto-thumb-short svg {
+  width: 20px;
+  height: 20px;
+}
+
+#yt-auto-thumb-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.8);
+  font: 400 1.4rem/2rem Roboto, Arial, sans-serif;
+}
+
+.yt-auto-thumb-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.yt-auto-thumb-frame img {
+  display: block;
+  max-width: min(1280px, 100%);
+  max-height: calc(100vh - 120px);
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.yt-auto-thumb-frame img[hidden] {
+  display: none;
+}
+
+.yt-auto-thumb-status {
+  color: #fff;
+}
+
+.yt-auto-thumb-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.yt-auto-thumb-actions a,
+.yt-auto-thumb-actions button {
+  padding: 0 16px;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font: 500 1.4rem/36px Roboto, Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.yt-auto-thumb-actions a:hover,
+.yt-auto-thumb-actions button:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.yt-auto-thumb-actions a[hidden] {
+  display: none;
+}

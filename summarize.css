@@ -1,0 +1,190 @@
+#yt-auto-summary {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  /* The column around the box doesn't carry the theme's text color, so use
+     YouTube's variable: the current name, then the one before it. */
+  color: var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary, #0f0f0f));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font: 400 1.4rem/2rem Roboto, Arial, sans-serif;
+}
+
+/* Hide the box straight away if the setting is turned off mid-video. */
+html:not([data-yt-auto-summarize]) #yt-auto-summary {
+  display: none;
+}
+
+#yt-auto-summary summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.yt-auto-summary-body {
+  margin-top: 8px;
+}
+
+.yt-auto-summary-heading {
+  margin: 12px 0 4px;
+  font-weight: 500;
+}
+
+.yt-auto-summary-text {
+  margin: 0 0 8px;
+}
+
+.yt-auto-summary-bullet {
+  position: relative;
+  margin: 4px 0 4px calc(var(--depth, 0) * 16px);
+  padding-left: 16px;
+}
+
+.yt-auto-summary-bullet::before {
+  content: "•";
+  position: absolute;
+  left: 2px;
+}
+
+.yt-auto-summary-time {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yt-sys-color-baseline--call-to-action, var(--yt-spec-call-to-action, #065fd4));
+  font: inherit;
+  cursor: pointer;
+}
+
+.yt-auto-summary-time:hover {
+  text-decoration: underline;
+}
+
+/* Under the chapter title in the timeline tooltip. It hangs below the title's
+   "pill" without taking up room, so YouTube's own layout is left as it was. */
+.yt-auto-chapter-note {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 400;
+  line-height: 1.8rem;
+  text-align: center;
+  white-space: normal;
+  /* Hovering and clicking go through to the timeline. */
+  pointer-events: none;
+  /* Long answers would cover the timeline. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+html:not([data-yt-chapter-summaries]) .yt-auto-chapter-note {
+  display: none;
+}
+
+/* Beside the chapter name in the player's controls, and styled like it. */
+.yt-auto-chapter-button {
+  flex: none;
+  align-self: center;
+  height: 40px;
+  margin-left: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 28px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #eee;
+  font: 500 13px/40px "YouTube Noto", Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.yt-auto-chapter-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.yt-auto-chapter-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.yt-auto-chapter-button[hidden],
+html:not([data-yt-chapter-summaries]) .yt-auto-chapter-button {
+  display: none;
+}
+
+/* Under the video title: a row of ratings, each with a dot from green (best) to
+   red (worst). Clicking it shows the reasons. */
+#yt-auto-verdict {
+  margin-top: 8px;
+  color: var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary, #0f0f0f));
+  font: 400 1.3rem/1.8rem Roboto, Arial, sans-serif;
+}
+
+html:not([data-yt-verdict-bar]) #yt-auto-verdict {
+  display: none;
+}
+
+#yt-auto-verdict summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+
+#yt-auto-verdict summary::-webkit-details-marker {
+  display: none;
+}
+
+.yt-auto-verdict-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.yt-auto-verdict-chip::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--level-color);
+}
+
+.yt-auto-verdict-good { --level-color: #2ba640; }
+.yt-auto-verdict-mid { --level-color: #f2a516; }
+.yt-auto-verdict-bad { --level-color: #e53935; }
+
+/* A question without rating lines: its answer, as text. */
+#yt-auto-verdict summary.yt-auto-verdict-text {
+  display: block;
+  white-space: pre-line;
+  cursor: default;
+}
+
+.yt-auto-verdict-why {
+  opacity: 0.7;
+}
+
+#yt-auto-verdict[open] .yt-auto-verdict-why {
+  display: none;
+}
+
+.yt-auto-verdict-reasons {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.yt-auto-verdict-reasons > div {
+  margin: 2px 0;
+}
