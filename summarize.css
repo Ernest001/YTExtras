@@ -188,3 +188,27 @@ html:not([data-yt-verdict-bar]) #yt-auto-verdict {
 .yt-auto-verdict-reasons > div {
   margin: 2px 0;
 }
+
+/* The extension's icon, on everything it adds to the page (thumbnail.css's button
+   too), so it's easy to tell from YouTube's own. Inlined, rather than a file in the
+   extension, so pages can't load it to detect the extension. */
+.yt-extras-mark {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAE0UlEQVR4nO1XzY8UVRD/Vb2e7p4ZFnZBEbLLwsXIQWP0YGJigoSP1YCixJlkNxvjwb9AAvFCxknwIBfi37AQQg+JQjSia9jFqDEhMUbloKIhfMmBjwyw09Mf75WH7p3p2d3ZHZYELlby0pmqelW/V1WvXg3QA3meqF70lmPLWmpDpSJcLpM+fvzWBqUK2+I4GhIx9CBOlbKEWf0bRcFUuUz/iAgRkSwJwPM8VS6TPnr01gGlCgcdx13huu6D+G6RCEAE/9ix+mEi+khEmAjSFYDnSer8zr6Bgf5P6vV7CMNmvCzvKRFRfmBgVWVi4pYiooOeJ2rBUFYqFa5Wq2Zi4uaQZdl/AZzTOiIi4ocBAIhhVgZgBejNo6Or/pxnsIIKA+/ZW7aIpTXtct0+N45CAYjFAEsuSVaXGLDWMYrFImlt3gDm1ECpJKpaI41qtQkA+/ff7bdykChmEPVedzoWxDGw8BYCIBChwQ4AFQhXa6R3b/97OG+v3hHFweCZU42tT6wFBUHIxD0AEIGbZ6wbVBhYzQjDbqEgEKF9C0olT1VrpN/ccXW/Uu5BoVxfLmfjyqUmLv5Rx4Pm3nYJzz5v47kXc9B6cV2rVBJVq5Hes/PqPsdZezgMbiIyabUTOF/glvO558nGRDI8Y4DzPwYwInjhJQdhIF3SAXCtRvrt164MEdTHYXBHGzEGIAsgi5jYmMSgMamjtNggbX5WZkyS+3yBcOGXCLdvalhW98JkADCaR3K5VY4gkmy4m36yiygxEGR+B02ZbS4dukDadBiIQsH1yxrKovnhS8lKNsggQC0VZqDREOzaU8Rb76yAMQIiwomj9zA12QAIePmVPN59vw8EgJlw5osZnDxxH4UCtSICAL7f9U62I0DEgs6UAgLsfL2ADcMWNm7KYXijhW0jBRgDxBHw6vZ8wt+Uw9CwhZFdRSi1WA9YBMBC1AqzAcJQYAwQpMVE1OZFYaLT9LsX2rIAzIIgTr7MnY0lyyNO1nLoIXv7w9P/AB4TAAFRcuseA4DkxovIjUcOQESEWcH3m2A2Xz4SACJiRCQWkZgI0t+/0gpD/8jY2JoLnidq0aE0O+HMnXTm8rPtN+Mctu1yX99KzllAFPmmXq8fGR8f2Dc+LkwE0xWACODkCURAzk4qxnGo5dBx2jIAyOfndHIRY9su37nt/+w31Llmk28A+szYWP+vo6NCABmg9Rilc1LWAIBzZ32sXqNaj9H30z6IAYuBH77z8fQzdvIYKWD6bANxDNh2GimBcd0iX7p4e3Lv3hUfZoAxEbXiZQEAM24A0jqCMcmJPj95H5NfNUAEGAEaM6Z18nNnfZz/KQBz4nBmxsB1O19CEYHr0t2pKbGmp2EBCLPOgbQIheibKL4bA4rScQNIQx6GgmZTEIUCx6F2ehxCFCWyMGjL2glkxHoGMPr01q0UAwirVZpXKVwqiTr19fpLRsJDrvOkAkCAxMBs5UrMnHxFEv48GXfKIBDXecoypnnks8nh30slTy3kHIkzUKnkca1W1nt2XDvEyjlgqWKuc8rrhdr6sb4vWkefnp5c/0GlAqpWIdmBZy6AWQMEkOzeeW2zrZwRY+IhQFNaoD2QAZElDPu61tHkqW/X/TZrs8cTJH9MelZe0pbXk63/APs0gzf3djdFAAAAAElFTkSuQmCC") center / contain no-repeat;
+}
+
+/* On an icon-only button, a small badge in the corner instead. */
+.yt-extras-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  pointer-events: none;
+}

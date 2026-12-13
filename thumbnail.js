@@ -45,7 +45,10 @@
     button.className = `${BUTTON_CLASS} ${extraClass}`;
     button.title = "Show thumbnail";
     button.setAttribute("aria-label", "Show thumbnail");
-    button.append(icon());
+    // The extension's icon in the corner, so it's not mistaken for YouTube's own.
+    const badge = document.createElement("span");
+    badge.className = "yt-extras-mark yt-extras-badge";
+    button.append(icon(), badge);
     button.addEventListener("click", (event) => {
       // Clicks on the Shorts overlay would otherwise pause or play the Short.
       event.stopPropagation();
@@ -154,6 +157,24 @@
 
   // The thumbnail belongs to the video you were on.
   document.addEventListener("yt-navigate-start", closeModal);
+
+  // Health check (see HEALTH_CHECKS in settings.js): by 10 seconds after a watch
+  // page loads, the button should be beside Subscribe.
+  let checkTimer = null;
+  document.addEventListener("yt-navigate-finish", () => {
+    clearTimeout(checkTimer);
+    if (location.pathname !== "/watch") return;
+    checkTimer = setTimeout(() => {
+      if (location.pathname !== "/watch" || document.hidden) return;
+      if (!document.documentElement.hasAttribute("data-yt-thumbnail-button")) return;
+      const placed = Boolean(document.querySelector(`.${BUTTON_CLASS}.yt-auto-thumb-watch`)?.isConnected);
+      reportHealth(
+        "thumbnail-button",
+        placed,
+        "No Subscribe button to put the button beside (ytd-watch-metadata #owner > #subscribe-button).",
+      );
+    }, 10000);
+  });
 
   addButtons();
 })();

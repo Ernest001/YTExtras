@@ -1,13 +1,24 @@
 {
   "manifest_version": 3,
-  "name": "YT Auto Pause",
-  "version": "1.7.0",
-  "description": "Pause YouTube videos in other tabs when one starts playing, show YouTube's summary beside the video you're watching and what each chapter covers, and view any video's thumbnail.",
+  "name": "YT Extras",
+  "version": "1.8.0",
+  "description": "Pause YouTube videos in other tabs when one starts playing, summarize and rate the video you're watching, say what each chapter covers, and view any video's thumbnail. Uses YouTube's own AI, or yours.",
   "permissions": [
     "storage"
   ],
+  "optional_host_permissions": [
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_title": "YT Auto Pause",
+    "default_title": "YT Extras",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

@@ -1,4 +1,5 @@
-// Three uses of YouTube's Ask feature, all without opening the Ask panel:
+// YT Extras' AI features: three uses of YouTube's Ask feature, all without opening
+// the Ask panel:
 //  - once you start watching a video, the "Summarize the video" answer, in a box
 //    beside the video;
 //  - at the same time, a bar under the title rating it: clickbait or not, does it
@@ -11,7 +12,9 @@
 // and the player's seekTo.
 //
 // This calls YouTube's private API, so it can break whenever they change it. Videos
-// without the Ask feature have no tokens to ask with, so nothing happens for them.
+// without the Ask feature have no tokens to ask with, so nothing happens for them,
+// unless you've set up your own AI in the popup: then whatever Ask can't answer
+// goes to it instead, with the video's transcript (see background.js).
 (() => {
   const BOX_ID = "yt-auto-summary";
   const NOTE_CLASS = "yt-auto-chapter-note";
@@ -25,15 +28,36 @@
   let lastVideoId = null;
   // Aborts the current video's requests when you move to another.
   let request = new AbortController();
-  // The current video's summary token, until we've spent it on a request.
-  let pendingToken = null;
-  // The token for asking the current video's ratings, until we've asked.
-  let pendingVerdict = null;
+  // The current video: its page data and Ask tokens (null where it has no Ask).
+  let current = null;
+  // Whether the current video's summary and ratings are still to be asked for.
+  let pendingSummary = false;
+  let pendingVerdict = false;
   // The current video's chapters and the token for asking about them, until their
   // notes have loaded.
   let chapterQuery = null;
   // What each chapter of the current video covers, by start time in seconds.
   let chapterNotes = new Map();
+
+  // Marks what this extension adds to the page, so it's easy to tell from YouTube's
+  // own buttons. The icon itself is in summarize.css.
+  function mark() {
+    const icon = document.createElement("span");
+    icon.className = "yt-extras-mark";
+    icon.title = "Added by YT Extras";
+    return icon;
+  }
+
+  // Tells content.js how a part that depends on YouTube's internals went, for the
+  // health check in the popup (see HEALTH_CHECKS in settings.js). Only the result
+  // and an error message: nothing about you or the video. Repeats aren't re-sent.
+  const reported = new Map();
+  function report(check, ok, detail = "") {
+    const key = `${ok}|${detail}`;
+    if (reported.get(check) === key) return;
+    reported.set(check, key);
+    window.postMessage({ source: "yt-extras-health", check, ok, detail: String(detail) }, location.origin);
+  }
 
   function findKey(value, key) {
     if (!value || typeof value !== "object") return null;
@@ -105,15 +129,9 @@
     return `SAPISIDHASH ${time}_${hex}`;
   }
 
-  // One Ask request, answered in Markdown. `question` is left out for the built-in
-  // prompts, whose token already says what they ask.
-  async function ask(continuation, signal, question) {
+  // A request to YouTube's get_panel, signed in as you, the way the page's own are.
+  async function getPanel(body, signal) {
     const cfg = window.ytcfg;
-    const inputComposerFormData = {
-      clientMessageId: crypto.randomUUID().replaceAll("-", "").slice(0, 21),
-      playerOffsetMs: "0",
-    };
-    if (question) inputComposerFormData.userInputText = question;
     const response = await fetch("/youtubei/v1/get_panel?prettyPrint=false", {
       method: "POST",
       signal,
@@ -126,15 +144,140 @@
         "x-youtube-client-name": String(cfg.get("INNERTUBE_CONTEXT_CLIENT_NAME")),
         "x-youtube-client-version": cfg.get("INNERTUBE_CLIENT_VERSION"),
       },
-      body: JSON.stringify({
-        context: cfg.get("INNERTUBE_CONTEXT"),
-        continuation,
-        formData: { inputComposerFormData },
-      }),
+      body: JSON.stringify({ context: cfg.get("INNERTUBE_CONTEXT"), ...body }),
     });
-    const data = await response.json();
+    if (!response.ok) throw new Error(`YouTube answered ${response.status}`);
+    return response.json();
+  }
+
+  // One Ask request, answered in Markdown. `question` is left out for the built-in
+  // prompts, whose token already says what they ask.
+  async function ask(continuation, signal, question) {
+    const inputComposerFormData = {
+      clientMessageId: crypto.randomUUID().replaceAll("-", "").slice(0, 21),
+      playerOffsetMs: "0",
+    };
+    if (question) inputComposerFormData.userInputText = question;
+    const data = await getPanel({ continuation, formData: { inputComposerFormData } }, signal);
     return data.onResponseReceivedCommand?.listMutationCommand?.operations?.operations?.[0]
       ?.insertItemSectionContent?.contents?.[0]?.youChatItemViewModel?.text?.content;
+  }
+
+  // ---- Your own AI, for when Ask can't answer ----
+
+  const ownAiOn = () => document.documentElement.hasAttribute("data-yt-own-ai");
+
+  // What the summary box asks your own AI; YouTube's own summary needs no question.
+  const SUMMARY_QUESTION =
+    "Summarize this video in Markdown: one sentence on what it is, then its key points " +
+    "as a bulleted list, each starting with the [M:SS] time it begins. Under 200 words.";
+
+  // The transcript panel's request, from the page's "Show transcript" button.
+  function transcriptRequest(page) {
+    const command = findAll(page, "updateEngagementPanelContentCommand").find(
+      (c) => /transcript/i.test(c.contentSourcePanelIdentifier?.tag ?? "") && c.globalConfiguration?.params,
+    );
+    return command && {
+      panelId: command.contentSourcePanelIdentifier.tag,
+      params: command.globalConfiguration.params,
+    };
+  }
+
+  // The video's transcript as "[M:SS] words" lines, or "" if it has none.
+  async function fetchTranscript(page, signal) {
+    const panel = transcriptRequest(page);
+    if (!panel) return "";
+    const data = await getPanel(panel, signal);
+    const lines = findAll(data, "timelineItemViewModel")
+      .map((item) => {
+        const words = (item.contentItems ?? [])
+          .map((content) => content.transcriptSegmentViewModel?.simpleText)
+          .filter(Boolean)
+          .join(" ");
+        return words && `[${item.timestamp}] ${words}`;
+      })
+      .filter(Boolean);
+    report(
+      "transcript",
+      lines.length > 0,
+      "The transcript panel answered, but no lines were found in it (timelineItemViewModel → transcriptSegmentViewModel).",
+    );
+    return lines.join("\n");
+  }
+
+  const textOf = (value) => value?.simpleText ?? value?.content ?? value?.runs?.map((run) => run.text).join("") ?? "";
+
+  // What your own AI is told about the current video. Fetched once per video, the
+  // first time it's needed.
+  function videoContext(signal) {
+    if (current.context) return current.context;
+    const { page } = current;
+    const context = fetchTranscript(page, signal)
+      .catch((error) => {
+        if (signal.aborted) throw error;
+        console.warn("[YT Extras] Transcript failed:", error);
+        report("transcript", false, `Transcript request failed: ${error.message}`);
+        return "";
+      })
+      .then((transcript) => ({
+        title: textOf(findKey(page, "videoPrimaryInfoRenderer")?.title) || document.title.replace(/ - YouTube$/, ""),
+        channel: textOf(findKey(page, "videoOwnerRenderer")?.title),
+        description: textOf(findKey(page, "attributedDescription")).slice(0, 5000),
+        transcript,
+      }));
+    current.context = context;
+    return context;
+  }
+
+  // summarize.js runs in the page, which can't reach the extension: content.js
+  // passes the question on to background.js, which holds your key, and posts the
+  // answer back. The key itself never comes into the page.
+  const waiting = new Map();
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || event.data?.source !== "yt-extras-answer") return;
+    waiting.get(event.data.id)?.(event.data);
+    waiting.delete(event.data.id);
+  });
+
+  async function askOwnAi(question, signal) {
+    const payload = { question, ...(await videoContext(signal)) };
+    signal.throwIfAborted();
+    const id = crypto.randomUUID();
+    const reply = await new Promise((resolve, reject) => {
+      waiting.set(id, resolve);
+      signal.addEventListener("abort", () => {
+        waiting.delete(id);
+        reject(signal.reason);
+      }, { once: true });
+      window.postMessage({ source: "yt-extras-ask", id, payload }, location.origin);
+    });
+    report("own-ai", !reply.error, reply.error ?? "");
+    if (reply.error) throw new Error(reply.error);
+    return reply.text;
+  }
+
+  // Ask YouTube; if it can't answer, and you've set up your own AI, ask that.
+  // `question` is null for the built-in summary, and `ownQuestion` is what your own
+  // AI is asked in its place.
+  async function answer(token, question, signal, ownQuestion = question) {
+    let failure = new Error("This video doesn't offer Ask");
+    if (token) {
+      try {
+        const text = (await ask(token, signal, question ?? undefined))?.trim();
+        if (text) {
+          report("ask-answer", true);
+          return text;
+        }
+        failure = new Error("Ask gave no answer (onResponseReceivedCommand → … → youChatItemViewModel.text.content was empty)");
+      } catch (error) {
+        if (signal.aborted) throw error;
+        failure = error;
+      }
+      report("ask-answer", false, failure.message);
+    }
+    if (!ownAiOn()) throw failure;
+    console.info(`[YT Extras] ${failure.message}; asking your own AI instead.`);
+    return (await askOwnAi(ownQuestion, signal)).trim();
   }
 
   function seekButton(label) {
@@ -193,7 +336,7 @@
     box.id = BOX_ID;
     box.open = true;
     const title = document.createElement("summary");
-    title.textContent = "Summary";
+    title.append(mark(), "Summary");
     const body = document.createElement("div");
     body.className = "yt-auto-summary-body";
     body.textContent = "Summarizing…";
@@ -205,15 +348,18 @@
     return body;
   }
 
-  async function summarize(continuation, signal) {
+  // Without the "Summarize the video" prompt, ask for a summary in words instead.
+  async function summarize({ summaryToken, questionToken }, signal) {
     const body = createBox();
     try {
-      const markdown = await ask(continuation, signal);
+      const markdown = summaryToken
+        ? await answer(summaryToken, null, signal, SUMMARY_QUESTION)
+        : await answer(questionToken, SUMMARY_QUESTION, signal);
       if (!markdown) throw new Error("No summary in response");
       renderMarkdown(body, markdown);
     } catch (error) {
       if (signal.aborted) return;
-      console.warn("[YT Auto Pause] Summary failed:", error);
+      console.warn("[YT Extras] Summary failed:", error);
       body.textContent = "Couldn't get a summary for this video.";
     }
   }
@@ -268,6 +414,7 @@
   function placeVerdict() {
     if (!verdictBar || verdictBar.isConnected) return;
     document.querySelector("ytd-watch-metadata #title-row")?.after(verdictBar);
+    if (verdictBar.isConnected) report("bar-placement", true);
   }
   new MutationObserver(placeVerdict).observe(document.documentElement, {
     childList: true,
@@ -277,30 +424,39 @@
   // A row of ratings under the title, each with a dot from green (best) to red
   // (worst). Click it for the reasons. A question with no rating lines gets its
   // answer shown as text instead.
-  async function rateVideo(continuation, signal) {
+  async function rateVideo(token, signal) {
     // content.js shares the question once it has read your settings.
     const prompt = document.documentElement.getAttribute("data-yt-verdict-prompt");
     if (!prompt) return;
     const bar = document.createElement("details");
     bar.id = VERDICT_ID;
     const chips = document.createElement("summary");
-    chips.textContent = "Rating this video…";
+    // One icon for the whole bar, kept when the chips replace the text.
+    const icon = mark();
+    const setText = (text) => chips.replaceChildren(icon, text);
+    setText("Rating this video…");
     bar.append(chips);
     verdictBar = bar;
     placeVerdict();
+    // The page is built by now, so a bar still waiting for its place won't get one.
+    setTimeout(() => {
+      if (verdictBar === bar && !bar.isConnected && !signal.aborted) {
+        report("bar-placement", false, "No title row to put the bar under (ytd-watch-metadata #title-row).");
+      }
+    }, 15000);
 
     const valued = document.documentElement.getAttribute("data-yt-valued-videos")?.trim();
     const question = verdictQuestion(prompt, valued);
     try {
-      const answer = (await ask(continuation, signal, question))?.trim();
-      if (!answer) throw new Error("No answer in response");
-      const rows = parseVerdict(answer, askedRatings(question));
+      const reply = await answer(token, question, signal);
+      if (!reply) throw new Error("No answer in response");
+      const rows = parseVerdict(reply, askedRatings(question));
       if (!rows.length) {
-        chips.textContent = answer.replaceAll("*", "");
+        setText(reply.replaceAll("*", ""));
         chips.className = "yt-auto-verdict-text";
         return;
       }
-      chips.textContent = "";
+      setText("");
       const reasons = document.createElement("div");
       reasons.className = "yt-auto-verdict-reasons";
       for (const { label, rating, level, reason } of rows) {
@@ -323,14 +479,15 @@
       bar.append(reasons);
     } catch (error) {
       if (signal.aborted) return;
-      console.warn("[YT Auto Pause] Rating failed:", error);
-      chips.textContent = "Couldn't rate this video.";
+      console.warn("[YT Extras] Rating failed:", error);
+      setText("Couldn't rate this video.");
     }
   }
 
   // Chapter titles like "Thing 1" say where a section starts, not what's in it, so
-  // ask what each one covers. One question per batch of chapters that fits the box.
-  function chapterQuestions(chapters) {
+  // ask what each one covers. One question per batch of chapters that fits the box;
+  // your own AI has no such limit, so it gets them all at once.
+  function chapterQuestions(chapters, maxLength = MAX_QUESTION) {
     const intro =
       "For each chapter below, say in one short sentence what it actually covers: name the " +
       'specific thing, don\'t repeat the title. Answer only with lines "M:SS | sentence", one ' +
@@ -339,7 +496,7 @@
     let lines = [];
     for (const { start, title } of chapters) {
       const line = `${formatTime(start)} ${title.slice(0, 60)}`;
-      if (lines.length && [intro, ...lines, line].join("\n").length > MAX_QUESTION) {
+      if (lines.length && [intro, ...lines, line].join("\n").length > maxLength) {
         questions.push([intro, ...lines].join("\n"));
         lines = [];
       }
@@ -353,10 +510,10 @@
   async function describeChapters({ token, chapters }, signal) {
     const starts = new Set(chapters.map((c) => c.start));
     const notes = new Map();
-    for (const question of chapterQuestions(chapters)) {
+    for (const question of chapterQuestions(chapters, token ? MAX_QUESTION : Infinity)) {
       try {
-        const answer = await ask(token, signal, question);
-        for (const line of answer?.split("\n") ?? []) {
+        const reply = await answer(token, question, signal);
+        for (const line of reply.split("\n")) {
           const match = line.match(new RegExp(`(${TIMESTAMP.source})\\**\\s*\\|\\s*(.+)`));
           if (!match) continue;
           const start = parseTime(match[1]);
@@ -365,7 +522,7 @@
         }
       } catch (error) {
         if (signal.aborted) return notes;
-        console.warn("[YT Auto Pause] Chapter notes failed:", error);
+        console.warn("[YT Extras] Chapter notes failed:", error);
       }
     }
     return notes;
@@ -379,7 +536,7 @@
   let buttonState = null;
   const BUTTON_LABELS = {
     ready: ["Chapter notes", "Show what each chapter covers when you hover over the timeline"],
-    loading: ["Loading notes…", "Asking YouTube about this video's chapters"],
+    loading: ["Loading notes…", "Asking about this video's chapters"],
     failed: ["Retry chapter notes", "Couldn't get chapter notes for this video"],
   };
 
@@ -389,7 +546,7 @@
     notesButton.hidden = !state;
     if (!state) return;
     const [label, title] = BUTTON_LABELS[state];
-    notesButton.textContent = label;
+    notesButton.replaceChildren(mark(), label);
     notesButton.title = title;
     notesButton.disabled = state === "loading";
     placeButton();
@@ -400,6 +557,7 @@
   function placeButton() {
     if (!buttonState || notesButton.isConnected) return;
     document.querySelector("#movie_player .ytp-left-controls")?.append(notesButton);
+    if (notesButton.isConnected) report("player-controls", true);
   }
 
   notesButton.addEventListener("click", async () => {
@@ -439,6 +597,11 @@
   // change, show that chapter's note.
   function updateTooltip(tooltip) {
     const pill = tooltip.querySelector(".ytp-tooltip-progress-bar-pill");
+    report(
+      "chapter-tooltip",
+      Boolean(pill),
+      "The timeline tooltip has no chapter title pill (.ytp-tooltip-progress-bar-pill).",
+    );
     const time = pill?.querySelector(".ytp-tooltip-progress-bar-pill-time-stamp")?.textContent;
     const hovered = time?.match(TIMESTAMP)?.[0];
     let start = -1;
@@ -484,17 +647,19 @@
     if (document.hidden) return;
     const video = document.querySelector("#movie_player video");
     if (!video || video.paused) return;
+    // The player is built once its video plays, so the button should have a place.
+    if (buttonState && !notesButton.isConnected) {
+      report("player-controls", false, "No player controls to put the button in (#movie_player .ytp-left-controls).");
+    }
     const root = document.documentElement;
 
     if (pendingVerdict && root.hasAttribute("data-yt-verdict-bar")) {
-      const token = pendingVerdict;
-      pendingVerdict = null;
-      rateVideo(token, request.signal);
+      pendingVerdict = false;
+      rateVideo(current.questionToken, request.signal);
     }
-    if (pendingToken && root.hasAttribute("data-yt-auto-summarize")) {
-      const token = pendingToken;
-      pendingToken = null;
-      summarize(token, request.signal);
+    if (pendingSummary && root.hasAttribute("data-yt-auto-summarize")) {
+      pendingSummary = false;
+      summarize(current, request.signal);
     }
   }
 
@@ -506,8 +671,8 @@
   // The next video can start playing before yt-navigate-finish, and must not spend
   // the tokens of a video you left without playing.
   document.addEventListener("yt-navigate-start", () => {
-    pendingToken = null;
-    pendingVerdict = null;
+    pendingSummary = false;
+    pendingVerdict = false;
   });
 
   document.addEventListener("yt-navigate-finish", (event) => {
@@ -526,19 +691,33 @@
     chapterNotes = new Map();
     chapterQuery = null;
     setButton(null);
-    pendingToken = null;
-    pendingVerdict = null;
+    current = null;
+    pendingSummary = false;
+    pendingVerdict = false;
     if (!videoId) return;
 
     // Not ytd-watch-flexy's data: at this point that's still the previous video's.
     const page = event.detail?.response?.response ?? window.ytInitialData;
-    // Videos without the Ask feature have no tokens, so nothing is ever requested.
-    pendingToken = summaryToken(page);
+    current = { page, summaryToken: summaryToken(page), questionToken: questionToken(page) };
+    // Videos without the Ask feature have no tokens, so nothing is requested for
+    // them, unless your own AI can answer instead.
+    // A page with Ask's panel but no question token means YouTube moved it.
+    const hasAsk = findAll(page, "engagementPanelSectionListRenderer").some((panel) =>
+      /youchat/i.test(panel.panelIdentifier ?? panel.targetId ?? ""),
+    );
+    if (hasAsk) {
+      report(
+        "ask-tokens",
+        Boolean(current.questionToken),
+        "The page has YouTube's Ask panel, but no question token in it (chatInputViewModel → sendUserQueryCommand).",
+      );
+    }
+    const own = ownAiOn();
+    pendingSummary = Boolean(current.summaryToken || current.questionToken || own);
+    pendingVerdict = Boolean(current.questionToken || own);
     const chapters = chaptersOf(page);
-    const token = questionToken(page);
-    pendingVerdict = token;
-    if (token && chapters.length > 1) {
-      chapterQuery = { token, chapters };
+    if ((current.questionToken || own) && chapters.length > 1) {
+      chapterQuery = { token: current.questionToken, chapters };
       setButton("ready");
     }
 
